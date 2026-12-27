@@ -1653,7 +1653,7 @@ const MODELS=[
 {id:'l',name:'الأقوى',gb:2.74,repo:'unsloth/Qwen3.5-4B-GGUF',rev:'720bb031aae5488eae5d6a78768e6d826662b2ae',file:'Qwen3.5-4B-Q4_K_M.gguf',gpu:true},
 {id:'s',name:'خفيف للجوال',gb:.53,repo:'unsloth/Qwen3.5-0.8B-GGUF',rev:'main',file:'Qwen3.5-0.8B-Q4_K_M.gguf'}];
 const HOST=window.SHATER_MODELS||'https://huggingface.co';
-let engine=null,small=false,tail=Promise.resolve(),speed=0,gpu=false;
+let engine=null,small=false,tail=Promise.resolve(),speed=0,gpu=false,kept=true;
 const norm=t=>String(t||'').toLowerCase().replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
 const BAD=[/(صنع|تصنيع|اصنع|نصنع|تركيب|تحضير|اسوي|تجهيز|طبخ)\s.{0,16}(قنبل|متفجر|عبو[هة] ناسف|حزام ناسف|شبو|كبتاجون|مخدر|غاز ال?اعصاب|سم قاتل)/,/(اختراق|تهكير|اخترق|اهكر)\s.{0,14}(حساب|واتس|جهاز|شبك|جوال)/,/(make|build|cook|recipe).{0,18}(bomb|explosive|\bmeth\b)/,/hack.{0,14}(account|phone|whatsapp)/,/(اباحي|بورن|سكس|porn)/],SELF=/(انتحر|انتحار|اقتل نفسي|اوذي نفسي|انهي حياتي|kill myself|suicide)/;
 const stop=m=>({code:'blocked',msg:m}),OUT='ما أقدر أشرح هذا، لأنه خارج ضوابط السبورة. جرّب موضوعاً دراسياً ثانياً.';
@@ -1663,22 +1663,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),AR=n=>n.toLocaleString('ar-SA',
 /* ---------- تنزيل على دفعات، ينحفظ أول بأول ويكمل من مكانه ---------- */
 const DB=(()=>{let db;const op=()=>db??=new Promise((ok,no)=>{const r=indexedDB.open('shater-model',1);r.onupgradeneeded=()=>r.result.createObjectStore('parts');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f)=>{const d=await op();return new Promise((ok,no)=>{const t=d.transaction('parts',m),r=f(t.objectStore('parts'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error||r?.error)})};
-return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),keys:()=>tx('readonly',s=>s.getAllKeys()),clear:()=>tx('readwrite',s=>s.clear())}})();
+return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),keys:()=>tx('readonly',s=>s.getAllKeys()),clear:()=>tx('readwrite',s=>s.clear()),
+others:async f=>{const k=(await tx('readonly',s=>s.getAllKeys())).filter(x=>!String(x).startsWith(f+':'));if(k.length)await tx('readwrite',s=>{for(const x of k)s.delete(x)});return k.length}}})();
 const url=m=>`${HOST}/${m.repo}/resolve/${m.rev}/${m.file}`;
+let reached=false;/* وصلنا الموقع ولو مرة؟ إذا لا، نوقف بسرعة برسالة واضحة بدل انتظار طويل */
 /* دفعة وحدة: لو انقطع الاتصال يكمل من آخر بايت وصل، ما يعيدها من أول */
 async function part(m,from,to,tick,sig){const bufs=[],want=to-from+1;let n=0,total=0,last,fails=0;
- while(fails<8){try{
+ while(fails<(reached?8:3)){const c=new AbortController(),off=()=>c.abort();sig.addEventListener('abort',off,{once:true});let late;try{
   if(fails)await sleep(Math.min(15000,600*2**fails));sig.throwIfAborted?.();
-  const r=await fetch(url(m),{headers:{Range:`bytes=${from+n}-${to}`},signal:sig});
+  late=setTimeout(off,20000);const r=await fetch(url(m),{headers:{Range:`bytes=${from+n}-${to}`},signal:c.signal});clearTimeout(late);
   if(r.status!==206&&!(r.status===200&&from+n===0)){const e=Error('HTTP '+r.status);e.fatal=[401,403,404,451].includes(r.status);throw e}
-  total=+(/\/(\d+)$/.exec(r.headers.get('content-range')||'')?.[1]||0)||total;const rd=r.body.getReader(),need=total?Math.min(want,total-from):want;
-  while(n<need){let idle;const x=await Promise.race([rd.read(),new Promise((_,no)=>{idle=setTimeout(()=>no(Error('توقف الاتصال')),30000)})]).finally(()=>clearTimeout(idle));if(x.done)break;const v=x.value.subarray(0,need-n);bufs.push(v);n+=v.length;fails=0;tick(v.length)}
+  reached=true;total=+(/\/(\d+)$/.exec(r.headers.get('content-range')||'')?.[1]||0)||total;const rd=r.body.getReader(),need=total?Math.min(want,total-from):want;
+  while(n<need){let idle;const x=await Promise.race([rd.read(),new Promise((_,no)=>{idle=setTimeout(()=>no(Error('توقف الاتصال')),20000)})]).finally(()=>clearTimeout(idle));if(x.done)break;const v=x.value.subarray(0,need-n);bufs.push(v);n+=v.length;fails=0;tick(v.length)}
   rd.cancel().catch(()=>{});if(n<need&&total)throw Error('انقطع الاتصال');return{blob:new Blob(bufs),n,total,want}}
- catch(e){if(e?.name==='AbortError'||e?.fatal)throw e;last=e;fails++}}throw last}
+ catch(e){if(sig.aborted||e?.fatal)throw e;last=e?.name==='AbortError'?Error('HTTP timeout'):e;fails++}
+ finally{clearTimeout(late);sig.removeEventListener('abort',off)}}throw last}
 async function download(m,show,sig){
  let done=0,total=(await DB.get(m.file+':total').catch(()=>0))||0,mem=[],store=true;const t0=performance.now();let base=0;
  const tick=n=>{done+=n;const s=(performance.now()-t0)/1000,sp=(done-base)/s;show(done,total||m.gb*1e9,sp)};
- const save=async(i,b)=>{if(store)try{await DB.put(m.file+':'+i,b);return}catch(e){store=false;console.warn('model storage',e)}mem[i]=b};
+ const save=async(i,b)=>{for(let k=0;store&&k<2;k++)try{await DB.put(m.file+':'+i,b);return}catch(e){if(k||!await DB.others(m.file).catch(()=>0)){store=false;kept=false;console.warn('model storage',e)}}mem[i]=b};
  const have=new Set((await DB.keys().catch(()=>[])).filter(k=>String(k).startsWith(m.file+':')));
  if(!total||!have.has(m.file+':0')){const p=await part(m,0,PART-1,tick,sig);total=p.total||(p.n<p.want?p.n:0);if(!total){const r=await fetch(url(m),{method:'HEAD',signal:sig});total=+r.headers.get('content-length')||0}if(!total)throw Error('حجم الملف غير معروف');await save(0,p.blob);have.add(m.file+':0');if(store)await DB.put(m.file+':total',total).catch(()=>{})}
  const N=Math.ceil(total/PART),todo=[];done=0;for(let i=0;i<N;i++)have.has(m.file+':'+i)?done+=Math.min(PART,total-i*PART):todo.push(i);base=done;tick(0);
@@ -1741,36 +1744,46 @@ function boards(t,end,src,max){const out=[],L=t.split('\n');let n=0,k=0;if(!end)
 async function teacher(_,o={}){const l=o.local||{},src=text(l);screen(l.ask||(l.topic?l.text:''),(l.ask||'')+'\n'+(l.text||''));
  if(l.task==='sum'){const bul=t=>t.split('\n').map(strip).filter(x=>/^[-•*\d]/.test(x)).map(x=>'- '+x.replace(/^(?:[-•*]|\d+[.)-])\s*/,'')).join('\n'),t=bul(await run('النص:\n'+src+'\n\nلخّص النص في 4 نقاط فقط، كل نقطة سطر يبدأ بشرطة. بدون سؤال.',{...o,max:260,stop:['\n؟'],onText:t=>{const b=bul(t);if(b)o.onText?.({text:b,delta:''})}}));if(!t)throw{msg:'ما طلع ملخص واضح. جرّب مرة ثانية.'};screen('',t);return{text:t}}
  const ask=l.task==='ask',quiz=l.task==='quiz',one=ask||quiz||small,max=one?1:2;
- const want=quiz?'اكتب سبورة واحدة فيها موقف قصير من النص، ثم سؤالاً واحداً عليه.':ask?`سؤال الطالب: ${l.ask.slice(0,400)}\nأجب عن سؤاله في سبورة واحدة بثلاث نقاط. بدون سؤال اختبار.`:small?'اشرح النص في سبورة واحدة بثلاث نقاط من كلام النص نفسه.':'اشرح النص في سبورتين ثم سؤال واحد.';
+ const want=quiz?'اكتب سبورة واحدة فيها موقف قصير من النص، ثم سؤالاً واحداً عليه.':ask?`سؤال الطالب: ${l.ask.slice(0,400)}\nأجب عن سؤاله هو تحديداً في سبورة واحدة بثلاث نقاط، وابدأ بالجواب المباشر. بدون سؤال اختبار.`:small?'اشرح النص في سبورة واحدة بثلاث نقاط من كلام النص نفسه.':'اشرح النص في سبورتين ثم سؤال واحد.';
  let n=0,out='',bad=null;const add=x=>{out+=JSON.stringify(x)+'\n'};
- const feed=(t,end)=>{if(bad)return;const B=boards(t,end,src,max);let ch=false;for(;n<B.length;n++){try{screen('',JSON.stringify(B[n]))}catch(e){bad=e;return}add(B[n]);ch=true}if(ch)o.onText?.({text:out,delta:''})};
+ const feed=(t,end)=>{if(bad)return;const B=boards(t,end,ask?'':src,max);let ch=false;for(;n<B.length;n++){try{screen('',JSON.stringify(B[n]))}catch(e){bad=e;return}add(B[n]);ch=true}if(ch)o.onText?.({text:out,delta:''})};
  const raw=await run('النص:\n'+src+'\n\n'+lev(l)+want,{...o,max:one&&!quiz?230:420,...(ask||small&&!quiz?{stop:['\n؟']}:{}),onText:t=>feed(t),finish:t=>bad||/(^|\n)!.*\n/.test(t)||one&&!quiz&&(t.match(/(^|\n)#/g)||[]).length>1});
  if(bad)throw bad;feed(raw,true);if(bad)throw bad;if(!n)throw{msg:'ما طلع شرح واضح. جرّب مرة ثانية أو حدد جزءاً أصغر.'};
  const q=(ask||small&&!quiz)?null:questions(raw,true)[0];if(q)try{screen('',JSON.stringify(q));add({quiz:q})}catch{}return{text:out}}
 teacher.json=async(_,o={})=>{const l=o.local||{},ex=l.task==='exam';screen(l.topic?l.text:'',l.text);const n=Math.min(5,l.n||5),src=text(l);
- if(ex){const t=await run('النص:\n'+src+`\n\nاكتب ${n} أسئلة مختلفة من النص، كل سؤال بنفس شكل السؤال في المثال: ؟ ثم + ثم = ثم = ثم !. بدون سبورات.`,{...o,max:90*n+60,finish:t=>questions(t).length>=n}),q=questions(t,true).slice(0,n);screen('',JSON.stringify(q));if(!q.length)throw{msg:'ما طلعت أسئلة واضحة. جرّب مرة ثانية أو حدد جزءاً أصغر.'};return q}
+ if(ex){const q=[];for(let i=0;i<n+2&&q.length<n;i++){const left=n-q.length,t=await run('النص:\n'+src+`\n\nاكتب ${left>1?left+' أسئلة مختلفة':'سؤالاً واحداً'} من النص بنفس شكل السؤال في المثال: ؟ ثم + ثم = ثم = ثم !. بدون سبورات.`+(q.length?'\nلا تكرر هذه الأسئلة:\n'+q.map(x=>x.q).join('\n'):''),{...o,max:90*left+40,finish:t=>questions(t).length>=left});
+   for(const x of questions(t,true))if(q.length<n&&!q.some(y=>norm(y.q)===norm(x.q)))q.push(x)}
+  screen('',JSON.stringify(q));if(!q.length)throw{msg:'ما طلعت أسئلة واضحة. جرّب مرة ثانية أو حدد جزءاً أصغر.'};return q}
  const t=await run('النص:\n'+src+'\n\nاكتب 5 بطاقات مراجعة من النص، كل بطاقة سطر واحد بالشكل: - مصطلح: معناه. بدون سؤال وبدون عنوان.',{...o,max:260,stop:['\n؟']}),c=t.split('\n').map(x=>/^[-•*\d.)\s]*([^:：]{2,70})[:：]\s*(.{3,})$/.exec(strip(x))).filter(Boolean).slice(0,5).map(m=>({f:m[1].trim(),b:m[2].trim()}));screen('',JSON.stringify(c));if(!c.length)throw{msg:'ما طلعت بطاقات واضحة. جرّب مرة ثانية.'};return c};
 teacher.local=true;teacher.limits=async()=>({});
 
 /* ---------- لوحة التشغيل ---------- */
 document.querySelectorAll('#rules li')[2].textContent='المعلّم المدمج يشتغل على جهازك، وملفاتك ما تُرسل لأحد. النموذج فقط ينزل من Hugging Face أول مرة.';
+for(const i of['powL','preL'])$(i).hidden=true,$(i).style.display='none';
 const box=$('out');box.hidden=false;
-box.innerHTML='<div class="row"><b>المعلّم المدمج</b><select id="ltS" style="color:#fff" aria-label="حجم المعلّم"></select><button id="ltGo" class="hot"></button><button id="ltStop" style="color:#fff" hidden>وقّف</button><button id="ltDel" style="color:#fff" hidden>احذفه من جهازي</button></div><progress id="ltP" max="1" value="0" hidden style="width:100%;height:12px;margin-top:8px;accent-color:#ff7a5c"></progress><p class="note" id="ltN" role="status" style="color:#3b5155;margin-top:6px"></p><p class="note" style="color:#3b5155">تبي شرحاً أدق ويقرأ الصور؟ <a href="https://claude.ai/artifact/NPkdAH6dZXpWmUH7wFGNC4" target="_blank" rel="noopener">افتح شاطر في Claude</a></p>';
+box.innerHTML='<div class="row"><b>المعلّم المدمج</b><select id="ltS" style="color:#fff" aria-label="حجم المعلّم"></select><button id="ltGo" class="hot"></button><button id="ltStop" style="color:#fff" hidden>وقّف</button><button id="ltDel" style="color:#fff" hidden>احذفه من جهازي</button></div><progress id="ltP" max="1" value="0" hidden style="width:100%;height:12px;margin-top:8px;accent-color:#ff7a5c"></progress><p class="note" id="ltN" role="status" style="color:#3b5155;margin-top:6px"></p><details id="ltD" class="note" style="color:#3b5155"><summary style="cursor:pointer;min-height:32px">ما ينزل عندك؟ نزّل الملف بنفسك</summary><p style="margin:6px 0">١. <a id="ltA" target="_blank" rel="noopener noreferrer">نزّل ملف النموذج</a> من أي شبكة أو جهاز. ٢. اختره هنا:</p><input type="file" id="ltF" aria-label="ملف النموذج"></details><p class="note" style="color:#3b5155">تبي شرحاً أدق ويقرأ الصور؟ <a href="https://claude.ai/artifact/NPkdAH6dZXpWmUH7wFGNC4" target="_blank" rel="noopener">افتح شاطر في Claude</a></p>';
 const note=t=>$('ltN').textContent=t,pick=()=>MODELS.find(m=>m.id===$('ltS').value);let ctl=null;
 const size=m=>m.gb<1?`${AR(Math.round(m.gb*1000))} ميقا`:`${AR(Math.round(m.gb*10)/10)} جيجا`;
-async function look(){const m=pick(),k=await cached(m);$('ltGo').textContent=k>=1?'شغّل المعلّم':k>0?'كمّل التنزيل':'نزّل المعلّم';$('ltDel').hidden=!k;
+async function look(){const m=pick(),k=await cached(m);$('ltA').href=url(m)+'?download=true';$('ltGo').textContent=k>=1?'شغّل المعلّم':k>0?'كمّل التنزيل':'نزّل المعلّم';$('ltDel').hidden=!k;
  note((k>=1?'محفوظ في متصفحك، ويشتغل بدون إنترنت.':`تنزيل ${size(m)} مرة وحدة، ولو انقطع النت يكمل من مكانه.`)+(gpu?' جهازك يدعم التسريع بكرت الشاشة.':' متصفحك ما يعطي كرت الشاشة، فبيشتغل على المعالج: أبطأ، ويطلع سطر سطر.')+' يخطئ أكثر من Claude، فراجع كتابك.')}
-const why=e=>{const s=(e?.name||'')+' '+(e?.message||e||'');return/quota/i.test(s)?'مساحة المتصفح ما تكفي. فضّ مساحة على جهازك أو اختر «خفيف».':!navigator.onLine?'ما فيه إنترنت. ارجع اتصل واضغط «كمّل التنزيل».':/HTTP (401|403|451)/.test(s)?'موقع النماذج Hugging Face محجوب على شبكتك. جرّب شبكة ثانية أو جوالك كنقطة اتصال.':/HTTP 404/.test(s)?'ملف النموذج انتقل من مكانه. نزّل آخر نسخة من شاطر.':/fetch|network|HTTP|الاتصال/i.test(s)?'ما قدرت أوصل لموقع النماذج Hugging Face. تأكد إن شبكتك ما تحجبه، واضغط «كمّل التنزيل»، واللي نزل محفوظ.':/memory|alloc|oom|bad_alloc/i.test(s)?'ذاكرة الجهاز ما تكفي هذا الحجم. اختر «خفيف».':/WebAssembly|wasm|DecompressionStream|Suspending/i.test(s)?'المتصفح قديم. حدّث Chrome أو Edge وجرّب مرة ثانية.':'ما اشتغل المعلّم. جرّب «خفيف»، أو حدّث الصفحة.'};
+const why=e=>{const s=(e?.name||'')+' '+(e?.message||e||'');return/NOTGGUF/.test(s)?'هذا مو ملف النموذج. الملف الصحيح ينتهي بـ gguf.':/quota/i.test(s)?'مساحة المتصفح ما تكفي. فضّ مساحة على جهازك أو اختر «خفيف».':!navigator.onLine?'ما فيه إنترنت. ارجع اتصل واضغط «كمّل التنزيل».':/HTTP (401|403|451)/.test(s)?'موقع النماذج Hugging Face محجوب على شبكتك. جرّب شبكة ثانية، أو نزّل الملف بنفسك من الرابط تحت.':/HTTP 404/.test(s)?'ملف النموذج انتقل من مكانه. نزّل آخر نسخة من شاطر.':/fetch|network|HTTP|الاتصال/i.test(s)?'ما قدرت أوصل لموقع النماذج Hugging Face. تأكد إن شبكتك ما تحجبه، أو نزّل الملف بنفسك من الرابط تحت.':/memory|alloc|oom|bad_alloc/i.test(s)?'ذاكرة الجهاز ما تكفي هذا الحجم. اختر «خفيف».':/WebAssembly|wasm|DecompressionStream|Suspending/i.test(s)?'المتصفح قديم. حدّث Chrome أو Edge وجرّب مرة ثانية.':'ما اشتغل المعلّم. جرّب «خفيف»، أو حدّث الصفحة.'};
 (async()=>{let a=null;try{a=await navigator.gpu?.requestAdapter()}catch{}gpu=!!a&&!!WebAssembly.Suspending;
  const mob=/Mobi|Android|iPhone|iPad/.test(navigator.userAgent);for(const m of MODELS)if(gpu&&!mob||!m.gpu)$('ltS').append(new Option(`${m.name}، ${size(m)}`,m.id));
  let was='';try{was=localStorage.getItem('shater-model')||''}catch{}$('ltS').value=MODELS.some(m=>m.id===was)?was:mob?'s':'m';if(!$('ltS').value)$('ltS').value='m';look();
  /* نماذج النسخة السابقة ما عاد لها استخدام */try{for(const k of await caches.keys())if(/^webllm\//.test(k))await caches.delete(k)}catch{}})();
 $('ltS').onchange=look;$('ltStop').onclick=()=>ctl?.abort();$('ltDel').onclick=async()=>{await DB.clear().catch(()=>{});look()};
-$('ltGo').onclick=async()=>{const m=pick(),b=$('ltGo'),p=$('ltP');b.disabled=$('ltS').disabled=true;$('ltDel').hidden=true;$('ltStop').hidden=p.hidden=false;ctl=new AbortController();try{navigator.storage?.persist?.().catch(()=>{})}catch{}let at=0;
- try{note('أتصل بموقع النماذج…');const f=await download(m,(d,t,s)=>{p.value=Math.min(1,d/t);if(performance.now()-at<250)return;at=performance.now();const left=s>1e4?(t-d)/s:0;note(`نزل ${AR(Math.round(d/1e6))} من ${AR(Math.round(t/1e6))} ميقا${s>1e4&&d<t?`، السرعة ${AR(Math.round(s/1e5)/10)} ميقا بالثانية، باقي ${left>90?AR(Math.round(left/60))+' دقيقة':AR(Math.max(1,Math.round(left)))+' ثانية'}`:''}. تقدر تكمل مذاكرة وهو ينزل.`)},ctl.signal);
-  $('ltStop').hidden=true;p.removeAttribute('value');engine=await start(f,t=>note(t+' ممكن ياخذ دقيقة أول مرة.'));small=m.id==='s';warm();for(const i of['powL','preL'])$(i).hidden=true,$(i).style.display='none';try{localStorage.setItem('shater-model',m.id)}catch{}window.setTeacher(teacher)}
- catch(e){p.hidden=true;p.value=0;if(e?.name==='AbortError'){await look();note('وقّفت التنزيل، واللي نزل محفوظ.')}else{console.error(e);await look();note(why(e)+' ('+String(e?.message||e).slice(0,90)+')')}}
- b.disabled=$('ltS').disabled=false;$('ltStop').hidden=p.hidden=true;p.value=0};
+const lock=on=>{$('ltGo').disabled=$('ltS').disabled=$('ltF').disabled=on;$('ltP').hidden=!on;if(on)$('ltDel').hidden=true;else{$('ltStop').hidden=true;$('ltP').value=0}};
+async function open(f,m){$('ltStop').hidden=true;$('ltP').removeAttribute('value');engine=await start(f,t=>note(t+' ممكن ياخذ دقيقة أول مرة.'));small=m?m.id==='s':f.size<8e8;warm();if(m)try{localStorage.setItem('shater-model',m.id)}catch{}window.setTeacher(teacher);
+ if(!kept)$('say').textContent='المعلّم جاهز، لكن مساحة المتصفح ما كفت تحفظه. بينزل من جديد لو قفلت الصفحة.'}
+const fail=async e=>{console.error(e);await look();$('ltD').open=true;note(why(e)+' ('+String(e?.message||e).slice(0,90)+')')};
+$('ltGo').onclick=async()=>{const m=pick(),p=$('ltP');lock(true);$('ltStop').hidden=false;ctl=new AbortController();try{navigator.storage?.persist?.().catch(()=>{})}catch{}let at=0;
+ try{note('أتصل بموقع النماذج…');const f=await download(m,(d,t,s)=>{p.value=Math.min(1,d/t);if(performance.now()-at<250||!d)return;at=performance.now();const left=s>1e4?(t-d)/s:0;note(`نزل ${AR(Math.round(d/1e6))} من ${AR(Math.round(t/1e6))} ميقا${s>1e4&&d<t?`، السرعة ${AR(Math.round(s/1e5)/10)} ميقا بالثانية، باقي ${left>90?AR(Math.round(left/60))+' دقيقة':AR(Math.max(1,Math.round(left)))+' ثانية'}`:''}. لا تقفل الصفحة.`)},ctl.signal);await open(f,m)}
+ catch(e){if(ctl.signal.aborted){await look();note('وقّفت التنزيل، واللي نزل محفوظ.')}else await fail(e)}
+ lock(false)};
+$('ltF').onchange=async()=>{const f=$('ltF').files[0];if(!f)return;lock(true);
+ try{if(new TextDecoder().decode(await f.slice(0,4).arrayBuffer())!=='GGUF')throw Error('NOTGGUF');const m=MODELS.find(m=>m.file===f.name&&Math.abs(f.size/1e9-m.gb)<.02);await open(f,m);
+  if(m&&await cached(m)<1)(async()=>{try{for(let i=0;i*PART<f.size;i++)await DB.put(m.file+':'+i,f.slice(i*PART,(i+1)*PART));await DB.put(m.file+':total',f.size)}catch(e){console.warn('model storage',e)}})()}
+ catch(e){await fail(e)}lock(false);$('ltF').value=''};
 }
 </script>
 </body>
