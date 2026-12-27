@@ -20,7 +20,9 @@ npm run check   # يفحص صياغة الكود
 | الألوان والتصميم | `src/index.html` | `:root` |
 | أسلوب الدكتور في الشرح | `src/app.js` | `RULES` |
 | الضوابط والمحتوى الممنوع | `src/app.js` | `GUARD` و`secret` |
-| رسم اليد والسبورة | `src/app.js` | `put` و`tween` |
+| رسم القلم وسرعته | `src/app.js` | `put` و`tween` |
+| قوالب السبورة | `src/app.js` | `lay` |
+| التجهيز المسبق للسلايد التالي | `src/app.js` | `ahead` |
 | البومودورو والإنجاز | `src/app.js` | `phase` و`stat` |
 | قراءة PDF وPPTX والتخزين | `src/files.js` | `Files` و`Store` |
 | نماذج المعلّم المدمج وفلتره | `src/local.js` | `SIZES` و`BAD` |
@@ -33,9 +35,15 @@ npm run check   # يفحص صياغة الكود
 3. كل سطر JSON هو سبورة أو خطوة أو سؤال، و`start` يرسمها.
 
 ```json
-{"board":"عنوان"}
-{"say":"كلام يُقال","draw":[{"type":"text","x":400,"y":200,"text":"F = m × a","color":"red"}]}
+{"board":"عنوان","kind":"steps","n":3}
+{"say":"كلام يُقال","label":"كلمات تُكتب","note":"توضيح اختياري"}
 {"quiz":{"q":"سؤال","options":["أ","ب","ج"],"answer":0,"why":"السبب"}}
+```
+
+القوالب الجاهزة: `steps` و`points` و`hub` و`formula` و`solve` و`compare`. الدالة `lay` في `src/app.js` ترتب مكان كل شيء، فيبدأ الشرح أسرع ولا تتراكب الكلمات. للرسم الحر استخدم `"kind":"free"` مع `draw`:
+
+```json
+{"say":"كلام","draw":[{"type":"text","x":400,"y":200,"text":"F = m × a","color":"red"}]}
 ```
 
 مقاس السبورة 800 × 600. الأشكال: `text` و`line` و`arrow` و`circle` و`rect` و`path`.

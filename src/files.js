@@ -57,6 +57,7 @@ return{pdf,pptx,images,async open(kind,bufs){return kind==='pdf'?pdf(bufs[0]):ki
 })();
 
 /* تخزين على هذا الجهاز */
-const Store=(()=>{let db;const op=()=>db??=new Promise((ok,no)=>{const r=indexedDB.open('sabbora',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const tx=async(m,f)=>{const d=await op();return new Promise((ok,no)=>{const t=d.transaction('docs',m),r=f(t.objectStore('docs'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
-return{all:()=>tx('readonly',s=>s.getAll()),put:d=>tx('readwrite',s=>s.put(d)),clear:()=>tx('readwrite',s=>s.clear()),del:id=>tx('readwrite',s=>s.delete(id))}})();
+const Store=(()=>{let db;const op=()=>db??=new Promise((ok,no)=>{const r=indexedDB.open('sabbora',2);r.onupgradeneeded=()=>{for(const[n,k]of[['docs','id'],['files','id']])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:k})};r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error)});
+const tx=async(s,m,f)=>{const d=await op();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=f(...s.map(n=>t.objectStore(n)));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})};
+/* محتوى الملف ينحفظ مرة وحدة، والتقدم والملاحظات سجل خفيف لحاله */
+return{all:()=>tx(['docs'],'readonly',s=>s.getAll()),put:d=>tx(['docs'],'readwrite',s=>s.put(d)),putFile:(id,bufs)=>tx(['files'],'readwrite',s=>s.put({id,bufs})),file:id=>tx(['files'],'readonly',s=>s.get(id)).then(r=>r?.bufs||[]),del:id=>tx(['docs','files'],'readwrite',(s,q)=>{s.delete(id);return q.delete(id)}),clear:()=>tx(['docs','files'],'readwrite',(s,q)=>{s.clear();return q.clear()})}})();
