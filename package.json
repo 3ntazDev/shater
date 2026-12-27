@@ -1,6 +1,6 @@
 {
   "name": "shater",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "شاطر: معلّم على سبورة تفاعلية يشرح السلايدات بالقلم",
   "license": "MIT",
@@ -13,7 +13,7 @@
   "devDependencies": {
     "@fontsource/ibm-plex-sans-arabic": "6.0.0",
     "@fontsource/playpen-sans-arabic": "6.0.0",
-    "@mlc-ai/web-llm": "0.2.89",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "@wllama/wllama": "4.1.0"
   }
 }
