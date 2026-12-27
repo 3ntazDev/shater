@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاطر</title>
+<meta name="claude:search" content="Shater (شاطر), an Arabic study workspace with a whiteboard tutor. A student uploads a PDF, PowerPoint or slide photos, picks a slide or drags over one part, and a drawn hand with a marker explains it step by step with captions and voice. It has quizzes, flashcards, notes per slide and a Pomodoro timer with daily progress. A how-to button opens six illustrated steps. Usage rules block unlawful, secret or indecent material. White board on a deep teal workspace with coral buttons; like a virtual teacher or slide-by-slide study app.">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&family=Playpen+Sans+Arabic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bar:#0a3338;--work:#12606a;--panel:#fff;--ink:#0c2a2e;--soft:#476468;--line:#c4d6d4;--field:#fff;--hot:#ff7a5c;--onhot:#2b0c04;--good:#14713f;--bad:#b3202f;--rail:#0e484f;--ctl:#105760}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bar:#05191c;--work:#0b3a41;--panel:#0d2529;--ink:#e6f4f2;--soft:#9dbbbb;--line:#2a5157;--field:#08191c;--good:#74dba0;--bad:#ff9ba3;--rail:#081f23;--ctl:#09313a}}
+:root[data-theme=dark]{color-scheme:dark;--bar:#05191c;--work:#0b3a41;--panel:#0d2529;--ink:#e6f4f2;--soft:#9dbbbb;--line:#2a5157;--field:#08191c;--good:#74dba0;--bad:#ff9ba3;--rail:#081f23;--ctl:#09313a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}html,body{height:100%}button,select{touch-action:manipulation}body{margin:0;background:var(--work);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Alexandria,"IBM Plex Sans Arabic",Tahoma,sans-serif;line-height:1.25;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:transparent;padding:4px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+select,input,textarea{background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:16px}textarea{width:100%;resize:vertical;display:block}
+button:hover{border-color:currentColor}button:disabled{opacity:.4;cursor:default}button.hot{background:var(--hot);border-color:var(--hot);color:var(--onhot);font-weight:600}button.icon{width:44px;padding:0}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.note{color:var(--soft);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}
+#bar{background:var(--bar);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;position:relative;z-index:5}
+#bar h1{font-size:27px;font-weight:700;display:flex;gap:9px;align-items:center}#bar h1 svg{width:34px;height:34px}
+#bar button,#bar select{border-color:#ffffff55;color:#fff}#bar select{background:#0a3338;max-width:230px;flex:1 1 130px}#bar button{white-space:nowrap;flex:none}#bar .hot{color:var(--onhot);border-color:var(--hot)}
+#pomo{margin-inline-start:auto;display:flex;gap:6px;align-items:center}
+#ring{width:48px;height:48px;transform:rotate(-90deg)}#ring circle{fill:none;stroke-width:5}
+#clock{font:700 22px/1 Alexandria,sans-serif;direction:ltr;min-width:78px;text-align:center}#mode{font-size:13px;display:block;text-align:center;line-height:1.3}
+#pop{position:absolute;inset-inline-end:16px;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 50px #0007}
+#bar #pop button{color:var(--ink);border-color:var(--line)}
+#pop label{display:grid;gap:3px;font-size:14px;flex:1}#pop input{width:100%}
+#week{display:flex;gap:8px;height:96px;align-items:end;margin-top:12px}#week div{flex:1;text-align:center;font-size:13px;height:100%;display:flex;flex-direction:column;justify-content:end}#week i{display:block;background:var(--work);border-radius:5px 5px 0 0;min-height:3px}#week .now i{background:var(--hot)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 4px;text-align:center;font-size:14px}.figs b{display:block;font:700 26px/1.2 Alexandria,sans-serif}
+@media(max-width:600px){#ring{display:none}#bar h1{order:0}#pomo{order:1}#bar #new{order:2;flex:1 1 auto}#bar #how{order:3;flex:1 1 auto}#docs{order:4;max-width:none!important;flex:1 1 100%!important}#pop{order:9}}
+</style>
+<div id="app">
+<header id="bar">
+<h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1l5.6 5.6h7.8v7.8L39 20l-5.6 5.6v7.8h-7.8L20 39l-5.6-5.6H6.600v-7.8L1 20l5.600-5.600V6.600h7.800z" fill="#ff7a5c"/><path d="M11 28q9-1 13-10l4-6 2 1.500-4 6Q21 29 11 28z" fill="#fff"/></svg>شاطر</h1>
+<button class="hot" id="new"><span data-i="up"></span>ملف أو موضوع</button>
+<button id="how"><span data-i="help"></span>طريقة الاستخدام</button>
+<select id="docs" aria-label="ملفاتك"></select>
+<div id="pomo"><svg id="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke="#ffffff30"/><circle id="arc" cx="24" cy="24" r="20" stroke="#ff7a5c" pathLength="100" stroke-dasharray="100 100" stroke-linecap="round"/></svg>
+<div><span id="clock" role="timer">25:00</span><span id="mode">تركيز</span></div>
+<button class="icon" id="pGo" aria-label="ابدأ المؤقت"></button><button class="icon" id="pMore" aria-label="إعدادات البومودورو وإنجازك" aria-expanded="false"><span data-i="chart"></span></button></div>
+<div id="pop" hidden><h2 style="font-size:18px">إنجازك اليوم</h2><div class="figs"><span><b id="fMin"></b>دقيقة تركيز</span><span><b id="fSl"></b>سلايد انشرح</span><span><b id="fQ"></b>إجابة صحيحة</span></div>
+<div id="week" aria-label="دقائق التركيز آخر سبعة أيام"></div>
+<h3 style="font-size:16px;margin:16px 0 8px">البومودورو بالدقائق</h3><div class="row" style="flex-wrap:nowrap"><label>تركيز<input id="mF" type="number" min="1" max="120"></label><label>راحة<input id="mB" type="number" min="1" max="60"></label><label>راحة طويلة<input id="mL" type="number" min="1" max="90"></label></div>
+<p class="note" id="round" style="margin:10px 0"></p><div class="row"><button id="pSkip">تخطَّ المرحلة</button><button id="pReset">صفّر المؤقت</button></div></div>
+</header>
+<style>
+#rail{background:var(--rail);padding:10px 16px;display:flex;gap:10px;overflow:auto}
+#rail button{flex:0 0 116px;display:block;padding:4px;border:3px solid transparent;border-radius:10px;color:#fff;font-size:14px;position:relative;min-height:0;line-height:1.5}
+#rail button[aria-current=true]{border-color:var(--hot)}#rail canvas{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;border-radius:5px}
+#rail .ok{position:absolute;top:8px;inset-inline-start:8px;width:24px;height:24px;border-radius:50%;background:#14713f;color:#fff;display:grid;place-items:center}#rail .ok svg{width:15px;height:15px;stroke-width:3.500}
+@media(min-width:1040px){
+#app{height:100%;grid-template-columns:140px minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr)}#bar{grid-column:1/-1}
+#rail{flex-direction:column;padding:14px 10px}#rail button{flex:none;width:100%}#app.solo{grid-template-columns:minmax(0,1fr) 340px}
+#work,#side{min-height:0;overflow:auto}}
+</style>
+<nav id="rail" aria-label="السلايدات"></nav>
+<style>
+#work{color:#fff;padding:12px 16px 18px;display:flex;flex-direction:column;gap:10px;background:var(--work) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23fff' stroke-opacity='.075' stroke-width='1.500'%3E%3Cpath d='M60 12l14 14h20v20l14 14-14 14v20H74l-14 14-14-14H26V74L12 60l14-14V26h20zM60 34l8 8h10v10l8 8-8 8v10H68l-8 8-8-8H42V68l-8-8 8-8V42h10zM60 0v12M60 108v12M0 60h12M108 60h12M0 0l26 26M120 0L94 26M0 120l26-26M120 120L94 94'/%3E%3C/svg%3E")}
+#work button,#work select{border-color:#ffffff66;background-color:var(--ctl)}#work button.hot{background:var(--hot);border-color:var(--hot)}
+#work button[aria-pressed=true]{background:#fff;color:#0c2a2e}
+.seg{display:flex}.seg button{border-radius:0;margin-inline-end:-1.500px}.seg button:first-child{border-radius:0 12px 12px 0}.seg button:last-child{border-radius:12px 0 0 12px}
+#stage{display:grid;gap:14px;flex:1;min-height:0;grid-template-columns:minmax(0,1fr)}
+.pane{display:grid;place-items:center;container-type:inline-size}
+[data-view=slide] #bPane,[data-view=slide] #under,[data-view=board] #sPane{display:none}
+#sheet{position:relative;box-shadow:0 14px 34px #0005;border-radius:4px;overflow:hidden;background:#fff;max-width:100%;line-height:0}#sheet canvas{max-width:100%;display:block}
+#sheet{cursor:crosshair}#sheet.pick{touch-action:none;outline:3px dashed var(--hot);outline-offset:4px}#sel{position:absolute;border:3px solid #e2492a;background:#ff7a5c2e;box-shadow:0 0 0 4000px #0a333855;pointer-events:none}
+.frame{background:linear-gradient(#eef2f3,#b8c4c8);border-radius:14px;padding:9px;box-shadow:0 14px 34px #0005;width:100%;margin:auto}
+#board{display:block;width:100%;aspect-ratio:4/3;background:#fff;border-radius:7px;overflow:hidden}#board.mine{touch-action:none;cursor:crosshair}#board .t{cursor:pointer}
+@media(min-width:1040px){#work[data-view=both] #stage{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.pane{container-type:size;min-height:300px}.frame{width:min(100cqw,calc((100cqh - 18px)*1.333))}#sheet canvas{max-height:calc(100cqh - 8px)}}
+#say{font-size:18px;min-height:3em;margin:0 auto;max-width:64ch;text-align:center;text-wrap:balance}#say.err{background:#fff;color:#a01526;border-radius:12px;padding:8px 16px;min-height:0;font-weight:600}
+#under{display:grid;gap:10px}#under .row{justify-content:center}
+#quiz .ok{background:#14713f;border-color:#14713f;opacity:1}#quiz .no{background:#a01526;border-color:#a01526;opacity:1}
+#work .sw{width:44px;padding:0;border-radius:50%;border:3px solid #ffffff66}#work .sw[aria-pressed=true]{border-color:#fff;outline:2px solid #fff;outline-offset:2px}
+#out{margin:0;background:#fff;color:#0c2a2e;border-radius:12px;padding:10px 14px}#out a{color:#a63216;font-weight:600}
+#hello{justify-content:center}#hello button{font-size:19px;padding:10px 26px}
+#app.none #side,#app.none #under,#app.none #work>.row:not(#hello){display:none}#app.none #work{justify-content:center}#app.none .frame{max-width:760px}
+@media(min-width:1040px){#app.none{grid-template-columns:minmax(0,1fr)}#app.none #stage{flex:0 1 620px}}
+#tick{margin:-6px 0 0;text-align:center;font-size:14px;min-height:1.5em;opacity:.85}
+@media(max-width:600px){#explain{flex:1 1 auto}}
+#count,#pg{min-width:4.500em;text-align:center}
+</style>
+<main id="work" data-view="both">
+<p id="out" hidden>الشرح بالذكاء الاصطناعي يشتغل داخل Claude بحسابك المجاني أو المدفوع. <a href="https://claude.ai/artifact/NPkdAH6dZXpWmUH7wFGNC4" target="_blank" rel="noopener">افتح شاطر في Claude</a></p>
+<div class="row"><div class="seg" id="seg" role="group" aria-label="العرض"><button data-v="slide">السلايد</button><button data-v="both">الاثنين</button><button data-v="board">السبورة</button></div>
+<div class="row" id="sbar"><button class="icon" id="pPrev" aria-label="السلايد السابق"><span data-i="right"></span></button><span id="pg"></span><button class="icon" id="pNext" aria-label="السلايد التالي"><span data-i="left"></span></button>
+<button id="pick" aria-pressed="false"><span data-i="crop"></span>حدد جزئية</button><button id="unsel" hidden>ألغِ التحديد</button></div>
+<button class="hot" id="explain"></button><button id="redo" hidden>اشرحه من جديد</button></div>
+<div id="stage">
+<div class="pane" id="sPane"><div id="sheet"><canvas id="slide" width="800" height="600" role="img"></canvas><div id="sel" hidden></div></div></div>
+<div class="pane" id="bPane"><div class="frame">
+<svg id="board" viewBox="0 0 800 600" role="img" aria-label="السبورة" xmlns="http://www.w3.org/2000/svg"><g id="ink"></g><g id="marks"></g>
+<g id="hand" pointer-events="none" style="display:none"><g transform="rotate(38) scale(.88)">
+<path d="M228 22L1300 198" stroke="#0a3338" stroke-width="104"/><path d="M228 12L1300 166" stroke="#12606a" stroke-width="84"/><path d="M226 -36L216 62" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M205 8L160 10" stroke="#a9683f" stroke-width="84"/><path d="M205 6L160 6" stroke="#d99a6c" stroke-width="76"/><path d="M170 44Q130 58 118 36" stroke="#a9683f" stroke-width="28"/><path d="M170 44Q130 58 118 36" stroke="#cf8e60" stroke-width="22"/><path d="M160 30Q118 40 98 20" stroke="#a9683f" stroke-width="28"/><path d="M160 30Q118 40 98 20" stroke="#d99a6c" stroke-width="22"/></g>
+<path d="M0 0L16 -5V5Z" id="nib"/><path d="M15 -8H34V8H15Z" fill="#59636e"/><rect x="33" y="-12" width="150" height="24" rx="4" fill="#f4f6f8" stroke="#59636e" stroke-width="2"/><rect x="48" y="-11" width="22" height="22" id="band"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M178 -18Q130 -46 78 -12" stroke="#a9683f" stroke-width="30"/><path d="M178 -18Q130 -46 78 -12" stroke="#e3a879" stroke-width="24"/><path d="M185 22Q140 30 104 6" stroke="#a9683f" stroke-width="30"/><path d="M185 22Q140 30 104 6" stroke="#e3a879" stroke-width="24"/><path d="M80 -16L88 -21" stroke="#f8dcc6" stroke-width="9"/><path d="M106 4L113 8" stroke="#f8dcc6" stroke-width="9"/></g></g></g></svg></div></div>
+</div>
+<div id="hello" class="row" hidden><button class="hot" id="hUp"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>ارفع ملفك</button><button id="hTopic">اكتب موضوعاً</button></div>
+<p id="say" aria-live="polite"></p><p id="tick" aria-hidden="true"></p>
+<div id="under"><div id="quiz" class="row" hidden></div>
+<div class="row"><button class="icon" id="prev" aria-label="السبورة السابقة"><span data-i="right"></span></button><button id="play"></button><button class="icon" id="next" aria-label="السبورة التالية"><span data-i="left"></span></button><span id="count"></span><button class="icon" id="again" aria-label="أعد السبورة"><span data-i="again"></span></button>
+<select id="speed" aria-label="السرعة"><option value="0.75">بطيء</option><option value="1" selected>عادي</option><option value="1.4">سريع</option></select>
+<button id="voice" aria-pressed="true" hidden><span data-i="sound"></span>الصوت</button><button id="mine" aria-pressed="false"><span data-i="pen"></span>أكتب أنا</button><button class="icon" id="png" aria-label="نزّل السبورة صورة" hidden><span data-i="down"></span></button><button class="icon" id="full" aria-label="ملء الشاشة" hidden><span data-i="full"></span></button></div>
+<div class="row" id="tools" hidden></div></div>
+</main>
+<style>
+#side{background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:14px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1.500px solid var(--line)}#tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;padding:4px 2px;color:var(--soft)}#tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--hot)}
+.tab{display:flex;flex-direction:column;gap:12px}.tab label{display:grid;gap:4px}
+.q{border-top:1.500px solid var(--line);padding-top:12px;display:grid;gap:8px}.q p{margin:0}.q button{justify-content:start;text-align:start}.q .ok{border:2px solid var(--good);color:var(--good);opacity:1;font-weight:600}.q .no{border:2px solid var(--bad);color:var(--bad);opacity:1}
+#score{font:700 26px/1.2 Alexandria,sans-serif}
+#card{min-height:210px;border-radius:18px;background:var(--work);color:#fff;border:0;font-size:20px;line-height:1.5;padding:22px;text-align:center;width:100%}#card.back{background:var(--hot);color:var(--onhot)}
+#rangeE label,#rangeC label{flex:1}
+</style>
+<aside id="side" aria-label="أدوات المذاكرة">
+<div id="tabs" role="tablist"><button role="tab" data-t="ask">اسأل</button><button role="tab" data-t="exam">اختبار</button><button role="tab" data-t="cards">بطاقات</button><button role="tab" data-t="notes">ملاحظات</button></div>
+<section class="tab" id="t-ask"><form id="askForm" class="tab"><label for="q">وقّفك شيء؟ اسأل، أو اضغط أي كلمة على السبورة</label><textarea id="q" rows="4" placeholder="ليش صار كذا؟"></textarea><button class="hot" id="askGo">جاوبني على السبورة</button></form>
+<div class="row"><button data-ask="ما فهمت، اشرحها بطريقة أبسط وبتشبيه من الحياة">بسّطها</button><button data-ask="أعطني مثالاً محلولاً خطوة بخطوة">مثال محلول</button><button data-ask="وش أهم شيء ممكن يجي منه في الاختبار، ووش الأخطاء الشائعة؟">المهم للاختبار</button><button data-ask="QUIZ">اختبرني على السبورة</button></div>
+<label>مستوى الشرح<select id="level"><option value="مبتدئ تماماً">مبتدئ</option><option value="متوسط" selected>متوسط</option><option value="متقدم">متقدم</option></select></label>
+<label id="powL">قوة المعلّم<select id="pow"><option value="complex">دكتور: الأقوى والأدق</option><option value="default">سريع: يستهلك أقل من حدك</option></select></label></section>
+<section class="tab" id="t-exam" hidden><label>اختبرني في<select id="scE" class="sc"></select></label><div class="row rg" id="rangeE" hidden><label>من<input id="fE" type="number" min="1" value="1"></label><label>إلى<input id="tE" type="number" min="1" value="1"></label></div>
+<label>عدد الأسئلة<select id="nE"><option>3</option><option selected>5</option><option>10</option></select></label><button class="hot" id="mkE">جهّز الاختبار</button><p class="note" id="stE" aria-live="polite"></p><div id="score" hidden></div><div class="tab" id="exam"></div></section>
+<section class="tab" id="t-cards" hidden><label>بطاقات من<select id="scC" class="sc"></select></label><div class="row rg" id="rangeC" hidden><label>من<input id="fC" type="number" min="1" value="1"></label><label>إلى<input id="tC" type="number" min="1" value="1"></label></div>
+<button class="hot" id="mkC">جهّز البطاقات</button><p class="note" id="stC" aria-live="polite"></p><div class="tab" id="deck" hidden><button id="card"></button><div class="row"><button id="cNo" style="flex:1">أعيدها</button><button id="cYes" style="flex:1">حفظتها</button></div></div></section>
+<section class="tab" id="t-notes" hidden><label for="nt" id="ntL"></label><textarea id="nt" rows="12" placeholder="اكتب ملاحظاتك هنا، تنحفظ لوحدها"></textarea><div class="row"><button id="sum">لخّص لي هنا</button><button id="ntC">انسخ</button><button id="ntD" hidden><span data-i="down"></span>نزّل ملاحظات الملف</button></div><p class="note" id="stN" aria-live="polite"></p></section>
+</aside>
+</div>
+<style>
+dialog{border:0;border-radius:22px;padding:22px;background:var(--panel);color:var(--ink);width:min(560px,calc(100vw - 32px))}dialog::backdrop{background:#041416b8}
+#drop{width:100%;min-height:190px;flex-direction:column;border:3px dashed var(--hot);border-radius:18px;font-size:19px;font-weight:600;margin:14px 0 6px}#drop svg{width:44px;height:44px}#rules{margin-top:18px;font-size:15px}#rules summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline}#rules ul{margin:0;padding-inline-start:20px;display:grid;gap:6px}#drop.over{background:#ff7a5c33}
+</style>
+<dialog id="dlg" aria-labelledby="dT"><div class="row" style="justify-content:space-between"><h2 id="dT">وش تبي تذاكر؟</h2><button class="icon" id="dX" aria-label="إغلاق"><span data-i="x"></span></button></div>
+<button id="drop"><span data-i="up"></span>ارفع PDF أو PowerPoint أو صور</button><input type="file" id="file" multiple accept=".pdf,.pptx,image/*" hidden><p class="note" id="stU" aria-live="polite">أدق عرض للسلايدات يكون مع PDF.</p>
+<form id="topicForm" class="tab" style="margin-top:18px"><label for="topic">أو اكتب موضوعاً بدون ملف</label><textarea id="topic" rows="3" placeholder="مثال: قانون نيوتن الثاني"></textarea><div class="row"><button class="hot">اشرح لي</button><button type="button" id="del">احذف الملف المفتوح</button></div></form>
+<div style="margin-top:16px;border-top:1.5px solid var(--line);padding-top:14px"><button id="zero">صفّر كل البيانات</button><p class="note" id="stZ" aria-live="polite" style="margin-top:6px">يحذف ملفاتك ودروسك وملاحظاتك وإنجازك من هذا المتصفح نهائياً.</p></div>
+<details id="rules"><summary>ضوابط الاستخدام والخصوصية</summary><ul><li>للتعليم فقط. السبورة ترفض المحتوى المخالف للأنظمة أو الأخلاق، ومنه الأسلحة والمتفجرات والمخدرات والاختراق والتطرّف والكراهية والمحتوى الجنسي.</li><li>لا ترفع أي مستند سري أو عسكري أو أمني، ولا بيانات أشخاص بدون إذنهم. أي سلايد عليه ختم «سري» مكتوب نصاً ما يُرسل.</li><li>السلايد اللي تطلب شرحه أو اختباره يُرسل إلى Claude بحسابك. ملفاتك وملاحظاتك محفوظة في متصفحك فقط.</li><li>الفلتر آلي وقد يخطئ، والشرح قد يخطئ. راجع كتابك أو معلّمك، وأنت مسؤول عن اللي ترفعه.</li></ul></details></dialog>
+<style>
+#guide{width:min(820px,calc(100vw - 32px))}#guide ol{list-style:none;margin:16px 0;padding:0;display:grid;gap:18px 26px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}#guide li{display:flex;gap:14px;align-items:start}#guide li svg{flex:none;width:68px;height:68px;padding:12px;border-radius:18px;background:#12606a;fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}#guide h3{font-size:17px;margin-bottom:3px}#guide p{margin:0}
+</style>
+<dialog id="guide" aria-labelledby="gT"><div class="row" style="justify-content:space-between"><h2 id="gT">طريقة الاستخدام</h2><button class="icon" id="gX" aria-label="إغلاق"><span data-i="x"></span></button></div>
+<ol><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 36h32v20H16zM32 34V10M23 19l9-9 9 9"/></svg><div><h3>ارفع ملفك</h3><p>اضغط «ملف أو موضوع» وارفع PDF أو PowerPoint أو صور. ما عندك ملف؟ اكتب الموضوع نفسه.</p></div></li><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 12h48v38H8zM22 24h22v15H22z"/></svg><div><h3>اختر السلايد أو جزءاً منه</h3><p>اختر من المصغّرات. تبي جزئية وحدة؟ اسحب عليها بالماوس، أو اضغط «حدد جزئية» في الجوال واسحب بإصبعك.</p></div></li><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 50l5-16L42 9l11 11-25 25zM38 13l11 11M8 57h48"/></svg><div><h3>خلّ المعلّم يشرح</h3><p>اضغط «اشرح السلايد» أو «اشرح المحدد»، ووافق على استخدام Claude أول مرة. تقدر توقف وتعيد وتغيّر السرعة.</p></div></li><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 10h48v34H30L18 55V44H8zM20 22h24M20 32h15"/></svg><div><h3>اسأل وقت ما توقف</h3><p>اكتب سؤالك، أو اضغط كلمة على السبورة، أو اضغط «أكتب أنا» وارسم سؤالك بيدك.</p></div></li><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h34v44H10zM18 26l5 5 9-10M18 43h17M50 20v36H22"/></svg><div><h3>ثبّت المعلومة</h3><p>من «اختبار» و«بطاقات» و«ملاحظات» راجع السلايد أو الملف كله. إذا غلطت، اضغط «اشرح لي غلطي على السبورة».</p></div></li><li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 14a22 22 0 1 0 .1 0M32 24v13l9 6M25 6h14"/></svg><div><h3>ذاكر بالبومودورو</h3><p>شغّل المؤقت من الشريط العلوي. زر الأعمدة جنبه يغيّر المدد ويوريك إنجازك.</p></div></li></ol><p class="note">من الكيبورد: المسافة توقف الشرح وتكمّله، والأسهم تنقلك بين السلايدات. ملفاتك محفوظة في هذا المتصفح فقط.</p>
+<div class="row" style="margin-top:16px"><button class="hot" id="gUp">ارفع أول ملف</button><button id="gTopic">اكتب موضوعاً</button></div></dialog>
+<script src="pdf.min.js"></script><script src="jszip.min.js"></script><script src="files.js"></script><script src="app.js"></script>
+</body>
+</html>

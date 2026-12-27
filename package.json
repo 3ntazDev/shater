@@ -1,0 +1,19 @@
+{
+  "name": "shater",
+  "version": "1.0.0",
+  "private": true,
+  "description": "شاطر: معلّم على سبورة تفاعلية يشرح السلايدات بالقلم",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "python3 -m http.server 8080 -d src",
+    "check": "node --check src/app.js && node --check src/files.js && node --check src/local.js"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "6.0.0",
+    "@fontsource/playpen-sans-arabic": "6.0.0",
+    "@mlc-ai/web-llm": "0.2.89",
+    "esbuild": "0.28.2"
+  }
+}
