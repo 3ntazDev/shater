@@ -33,9 +33,9 @@ async function part(m,from,to,tick,sig){const bufs=[],want=to-from+1;let n=0,tot
  catch(e){if(sig.aborted||e?.fatal)throw e;last=e?.name==='AbortError'?Error('HTTP timeout'):e;fails++}
  finally{clearTimeout(late);sig.removeEventListener('abort',off)}}throw last}
 async function download(m,show,sig){
- let done=0,total=(await DB.get(m.file+':total').catch(()=>0))||0,mem=[],store=true;const t0=performance.now();let base=0;
+ let done=0,total=(await DB.get(m.file+':total').catch(()=>0))||0,mem=[],store=true,evict;const t0=performance.now();let base=0;
  const tick=n=>{done+=n;const s=(performance.now()-t0)/1000,sp=(done-base)/s;show(done,total||m.gb*1e9,sp)};
- const save=async(i,b)=>{for(let k=0;store&&k<2;k++)try{await DB.put(m.file+':'+i,b);return}catch(e){if(k||!await DB.others(m.file).catch(()=>0)){store=false;kept=false;console.warn('model storage',e)}}mem[i]=b};
+ const save=async(i,b)=>{for(let k=0;store&&k<2;k++)try{await DB.put(m.file+':'+i,b);return}catch(e){if(k){store=false;kept=false;console.warn('model storage',e)}else await(evict??=DB.others(m.file).catch(()=>0))}mem[i]=b};
  const have=new Set((await DB.keys().catch(()=>[])).filter(k=>String(k).startsWith(m.file+':')));
  if(!total||!have.has(m.file+':0')){const p=await part(m,0,PART-1,tick,sig);total=p.total||(p.n<p.want?p.n:0);if(!total){const r=await fetch(url(m),{method:'HEAD',signal:sig});total=+r.headers.get('content-length')||0}if(!total)throw Error('حجم الملف غير معروف');await save(0,p.blob);have.add(m.file+':0');if(store)await DB.put(m.file+':total',total).catch(()=>{})}
  const N=Math.ceil(total/PART),todo=[];done=0;for(let i=0;i<N;i++)have.has(m.file+':'+i)?done+=Math.min(PART,total-i*PART):todo.push(i);base=done;tick(0);
@@ -85,20 +85,24 @@ async function run(user,{signal,onText,max=420,stop:st,finish}={}){
  return t}
 const text=l=>{let x=String(l.text||'').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').trim(),n=limit();if(x.length>n){x=x.slice(0,n);x=x.slice(0,Math.max(x.lastIndexOf('\n'),x.lastIndexOf('. '),x.lastIndexOf(' '),1))}return x};
 const LV={'مبتدئ':'الطالب مبتدئ: استخدم كلمات سهلة جداً.','متقدم':'الطالب متقدم: ركّز على السبب العميق.'},lev=l=>Object.entries(LV).find(([k])=>String(l.level||'').includes(k))?.[1]||'';
+const LAB=' ابدأ كل سطر باسم الفكرة في كلمتين ثم نقطتين (:) ثم الجملة.';
 const strip=s=>s.replace(/\*\*|__|`/g,'').trim();
 /* أسئلة بصيغة ؟ + = = ! */
 function questions(t,end){const out=[];let q=null;const push=()=>{if(q&&q.good&&q.bad.length>1&&q.q&&!q.bad.includes(q.good)){const k=Math.floor(Math.random()*3),o=q.bad.slice(0,2);o.splice(k,0,q.good);out.push({q:q.q,options:o,answer:k,why:q.why||''})}q=null};
  const L=t.split('\n');if(!end)L.pop();for(const r of L){const x=strip(r),v=x.slice(1).trim();if(!x)continue;if(/^[؟?]/.test(x)){push();q={q:v,bad:[]}}else if(q&&x[0]==='+')q.good=v;else if(q&&x[0]==='=')q.bad.push(v);else if(q&&x[0]==='!'){q.why=v;push()}else if(/^[#-]/.test(x))push()}if(end)push();return out}
 const FORM=/(?:^|[\s:：(])([A-Za-zΔΣπλρ][\wΔ₀-₉]{0,3}\s*=\s*[A-Za-z0-9ΔΣπλρ(√½][^،,.؛;\n\u0600-\u06ff]{1,24})/;
+/* جملة بلا تسمية: تنقسم على سطرين عند كلمة كاملة، وما ينتهي السطر بحرف جر */
+const halve=(t,n)=>{if(t.length<=n)return[t,''];const w=t.split(' ');let k=0,l=0;while(k<w.length&&l+w[k].length<=n)l+=w[k++].length+1;k=Math.max(1,k);while(k>2&&/^(من|في|على|إلى|عن|مع|هو|هي|هذا|هذه|الذي|التي|أن|أو|ثم|كل|أي|لا)$/.test(w[k-1]))k--;return[w.slice(0,k).join(' '),w.slice(k).join(' ')]};
 /* يحوّل النص إلى سطور السبورة أول ما يكتمل كل سطر */
 function boards(t,end,src,max){const out=[],L=t.split('\n');let n=0,k=0;if(!end)L.pop();for(const r of L){const x=strip(r);if(/^[؟?]/.test(x))break;
   if(x[0]==='#'){if(++n>max)break;k=0;const f=n===1&&FORM.exec(src)?.[1].trim().replace(/[.:]$/,"");out.push({board:x.replace(/^#+\s*/,'').slice(0,40),kind:f?'formula':/خطوات|مراحل|أولاً|ثم /.test(src)&&n===1?'steps':'points',main:f||'',n:3})}
-  else if(/^[-•*]|^\d+[.)-]/.test(x)&&k<3){if(!n){n=1;out.push({board:'الفكرة',kind:'points',n:3})}k++;const v=x.replace(/^(?:[-•*]|\d+[.)-])\s*/,''),m=/^([^:：]{2,40})[:：]\s*(.+)$/.exec(v),say=(m?m[2]:v).trim(),label=m?m[1].trim():v.split(' ').slice(0,4).join(' ');if(!say)continue;
-   const c=say.replace(/[.。]$/,''),note=c.length<=40?c:(c.split(/[،؛]/)[0].length<=40?c.split(/[،؛]/)[0]:'');out.push({say:label===say?say:label+'. '+say,label,...(note&&note!==label?{note}:{})})}}return out}
+  else if(/^[-•*]|^\d+[.)-]/.test(x)&&k<3){if(!n){n=1;out.push({board:'الفكرة',kind:'points',n:3})}k++;const v=x.replace(/^(?:[-•*]|\d+[.)-])\s*/,''),m=/^([^:：]{2,40})[:：]\s*(.+)$/.exec(v),say=(m?m[2]:v).trim();if(!say)continue;const c=say.replace(/[.。]$/,'');
+   if(m){const note=c.length<=40?c:c.split(/[،؛]/)[0].length<=40?c.split(/[،؛]/)[0]:'',label=m[1].trim();out.push({say:label+'. '+say,label,...(note&&note!==label?{note}:{})})}
+   else{const[label,rest]=halve(c.replace(/^(هو|هي)\s+/,''),32),note=rest&&halve(rest,40);out.push({say,label,...(rest?{note:note[0]+(note[1]?'…':'')}:{})})}}}return out}
 async function teacher(_,o={}){const l=o.local||{},src=text(l);screen(l.ask||(l.topic?l.text:''),(l.ask||'')+'\n'+(l.text||''));
  if(l.task==='sum'){const bul=t=>t.split('\n').map(strip).filter(x=>/^[-•*\d]/.test(x)).map(x=>'- '+x.replace(/^(?:[-•*]|\d+[.)-])\s*/,'')).join('\n'),t=bul(await run('النص:\n'+src+'\n\nلخّص النص في 4 نقاط فقط، كل نقطة سطر يبدأ بشرطة. بدون سؤال.',{...o,max:260,stop:['\n؟'],onText:t=>{const b=bul(t);if(b)o.onText?.({text:b,delta:''})}}));if(!t)throw{msg:'ما طلع ملخص واضح. جرّب مرة ثانية.'};screen('',t);return{text:t}}
  const ask=l.task==='ask',quiz=l.task==='quiz',one=ask||quiz||small,max=one?1:2;
- const want=quiz?'اكتب سبورة واحدة فيها موقف قصير من النص، ثم سؤالاً واحداً عليه.':ask?`سؤال الطالب: ${l.ask.slice(0,400)}\nأجب عن سؤاله هو تحديداً في سبورة واحدة بثلاث نقاط، وابدأ بالجواب المباشر. بدون سؤال اختبار.`:small?'اشرح النص في سبورة واحدة بثلاث نقاط من كلام النص نفسه.':'اشرح النص في سبورتين ثم سؤال واحد.';
+ const want=quiz?'اكتب سبورة واحدة فيها موقف قصير من النص، ثم سؤالاً واحداً عليه.':ask?`سؤال الطالب: ${l.ask.slice(0,400)}\nأجب عن سؤاله هو تحديداً في سبورة واحدة بثلاث نقاط، وابدأ بالجواب المباشر. بدون سؤال اختبار.${LAB}`:small?'اشرح النص في سبورة واحدة بثلاث نقاط من كلام النص نفسه.':'اشرح النص بالعربية في سبورتين ثم سؤال واحد.'+LAB;
  let n=0,out='',bad=null;const add=x=>{out+=JSON.stringify(x)+'\n'};
  const feed=(t,end)=>{if(bad)return;const B=boards(t,end,ask?'':src,max);let ch=false;for(;n<B.length;n++){try{screen('',JSON.stringify(B[n]))}catch(e){bad=e;return}add(B[n]);ch=true}if(ch)o.onText?.({text:out,delta:''})};
  const raw=await run('النص:\n'+src+'\n\n'+lev(l)+want,{...o,max:one&&!quiz?230:420,...(ask||small&&!quiz?{stop:['\n؟']}:{}),onText:t=>feed(t),finish:t=>bad||/(^|\n)!.*\n/.test(t)||one&&!quiz&&(t.match(/(^|\n)#/g)||[]).length>1});
