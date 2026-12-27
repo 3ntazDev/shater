@@ -1,4 +1,4 @@
-// يجمع src في ملف واحد: dist/shater.html (خطوط ومكتبات والمعلّم المدمج)
+// يجمع src في ملفين: dist/shater.html (فيه المعلّم المدمج) و dist/shater-artifact.html (لنشره داخل Claude)
 import {readFileSync as read, writeFileSync, mkdirSync} from 'node:fs';
 import {build} from 'esbuild';
 
@@ -27,8 +27,11 @@ swap(html.match(/<link href="https:\/\/fonts[^>]*>/)[0], `<style>${css}</style>`
 swap('<script src="pdf.min.js"></script>', js('pdf.worker.min.js') + js('pdf.min.js'));
 swap('<script src="jszip.min.js"></script>', js('jszip.min.js'));
 swap('<script src="files.js"></script>', js('files.js'));
+const artifact = html.replace('<script src="app.js"></script>', () => js('app.js'));
 swap('<script src="app.js"></script>', js('webllm') + js('app.js') + js('local.js'));
 
 mkdirSync(root + 'dist', {recursive: true});
-writeFileSync(root + 'dist/shater.html', html);
-console.log('dist/shater.html', (html.length / 1048576).toFixed(1), 'MB');
+for (const [name, data] of [['shater.html', html], ['shater-artifact.html', artifact]]) {
+  writeFileSync(root + 'dist/' + name, data);
+  console.log('dist/' + name, (data.length / 1048576).toFixed(1), 'MB');
+}

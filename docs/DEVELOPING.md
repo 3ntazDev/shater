@@ -6,7 +6,7 @@
 
 ```bash
 npm install
-npm run build   # يطلع dist/shater.html
+npm run build   # يطلع dist/shater.html و dist/shater-artifact.html
 npm run dev     # يفتح src على http://localhost:8080 (يحتاج Python 3)
 npm run check   # يفحص صياغة الكود
 ```
@@ -48,4 +48,4 @@ npm run check   # يفحص صياغة الكود
 
 ## نشر نسختك في Claude
 
-ارفع ملفات `src` ما عدا `local.js` في محادثة مع Claude، واطلب نشرها كـ artifact مع القدرات `sample` (مع images) و`tts` و`downloads`. بعدها غيّر الرابط في `src/index.html` و`src/local.js` و`README.md`.
+ابنِ المشروع، وارفع `dist/shater-artifact.html` في محادثة مع Claude، واطلب نشره كـ artifact مع القدرات `sample` (مع images) و`tts` و`downloads`. بعدها غيّر الرابط في `src/index.html` و`src/local.js` و`README.md`.

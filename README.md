@@ -4,9 +4,23 @@
 
 معلّم على سبورة تفاعلية: ترفع PDF أو PowerPoint أو صور، تختار السلايد أو تحدد جزءاً منه، ويشرحه لك بقلمه خطوة بخطوة. معه اختبارات وبطاقات مراجعة وملاحظات وبومودورو.
 
-**[افتح شاطر في Claude](https://claude.ai/artifact/NPkdAH6dZXpWmUH7wFGNC4)**
+## ابدأ من هنا
 
-مجاني ومفتوح المصدر، ولا يحتاج استضافة. يعمل داخل Claude بحساب المستخدم نفسه، أو من ملف التنزيل بمعلّم مدمج على الجهاز.
+| تبي | الملف | الطريقة |
+|---|---|---|
+| تستخدمه على جهازك بذكاء اصطناعي مدمج | [**shater.html**](https://github.com/3ntazDev/shater/raw/main/dist/shater.html) | نزّله، افتحه في Chrome أو Edge، واضغط «نزّل المعلّم» |
+| نسختك الخاصة داخل Claude | [**shater-artifact.html**](https://github.com/3ntazDev/shater/raw/main/dist/shater-artifact.html) | نزّله وارفعه في محادثة مع Claude بالرسالة تحت |
+| النسخة الجاهزة | [افتح شاطر في Claude](https://claude.ai/artifact/NPkdAH6dZXpWmUH7wFGNC4) | تسجّل دخولك في Claude وتبدأ |
+
+إذا انفتح الملف كنص بدل ما يتنزّل، اضغط بالزر اليمين على الرابط واختر «حفظ الرابط باسم».
+
+الرسالة اللي ترسلها لـ Claude مع `shater-artifact.html`:
+
+```text
+انشر هذا الملف كما هو كـ artifact خاص فيني، بدون أي تعديل على الكود، وفعّل له القدرات: sample مع images، وtts، وdownloads.
+```
+
+مجاني ومفتوح المصدر، ولا يحتاج استضافة. داخل Claude يُحسب الشرح من حد استخدام حسابك، والمعلّم المدمج يشتغل على جهازك.
 
 ![شاشة الكمبيوتر والجوال](promo/screens-1600x900.png)
 
@@ -68,7 +82,8 @@ npm run build
 
 | المسار | وظيفته |
 |---|---|
-| `dist/shater.html` | الملف الجاهز للتنزيل |
+| `dist/shater.html` | الملف الجاهز، وفيه المعلّم المدمج |
+| `dist/shater-artifact.html` | ملف واحد لنشره داخل Claude |
 | `src/` | كود المشروع |
 | `build.mjs` | يجمع `src` في ملف واحد |
 | `docs/DEVELOPING.md` | دليل المطوّر |
