@@ -1721,10 +1721,10 @@ const msgs=u=>[{role:'system',content:RULE},{role:'user',content:u}],TPL={enable
 /* يجهّز التعليمات في ذاكرة المحرّك، ويقيس سرعة الجهاز ليحدد طول النص المناسب */
 const warm=()=>{tail=engine.createChatCompletion({messages:msgs('.'),stream:true,max_tokens:1,temperature:0,cache_prompt:true,chat_template_kwargs:TPL,onData:c=>{speed=c.timings?.prompt_per_second||speed}}).catch(()=>{});return tail};
 const limit=()=>gpu?2600:Math.max(500,Math.min(1800,Math.round((speed||8)*60)));
-async function run(user,{signal,onText,max=420,stop:st,finish,temp=0}={}){
+async function run(user,{signal,onText,max=420,stop:st,finish,temp=0,eos=true}={}){
  const off=new Promise((_,no)=>{const f=()=>no({code:'cancelled'});signal?.aborted?f():signal?.addEventListener('abort',f,{once:true})});off.catch(()=>{});
  await Promise.race([tail,off]);let t='',done=false;const c=new AbortController();signal?.addEventListener('abort',()=>c.abort(),{once:true});
- const job=engine.createChatCompletion({messages:msgs(user),stream:true,temperature:temp,top_p:.9,max_tokens:max,cache_prompt:true,chat_template_kwargs:TPL,abortSignal:c.signal,...(st?{stop:st}:{}),onData:x=>{if(done||signal?.aborted)return;t+=x.choices?.[0]?.delta?.content||'';onText?.(t);if(finish?.(t)){done=true;c.abort()}}});
+ const job=engine.createChatCompletion({messages:msgs(user),stream:true,temperature:temp,top_p:.9,max_tokens:max,ignore_eos:!eos,cache_prompt:true,chat_template_kwargs:TPL,abortSignal:c.signal,...(st?{stop:st}:{}),onData:x=>{if(done||signal?.aborted)return;t+=x.choices?.[0]?.delta?.content||'';onText?.(t);if(finish?.(t)){done=true;c.abort()}}});
  tail=job.catch(()=>{});
  try{await Promise.race([job,off])}
  catch(e){if(signal?.aborted||e?.code==='cancelled')throw{code:'cancelled'};if(!done&&!(t&&/expected .*format/i.test(e?.message||''))){if(e?.code==='blocked'||e?.msg)throw e;console.error(e);throw{msg:/context|exceed|too long/i.test(e?.message||'')?'النص طويل على المعلّم المدمج. حدد جزءاً أصغر.':'المعلّم المدمج توقف. حدّث الصفحة وشغّله من جديد، أو جرّب حجماً أخف.'}}}
@@ -1755,8 +1755,11 @@ async function teacher(_,o={}){const l=o.local||{},src=text(l);screen(l.ask||(l.
  if(bad)throw bad;feed(raw,true);if(bad)throw bad;if(!n)throw{msg:'ما طلع شرح واضح. جرّب مرة ثانية أو حدد جزءاً أصغر.'};
  const q=(ask||small&&!quiz)?null:questions(raw,true)[0];if(q)try{screen('',JSON.stringify(q));add({quiz:q})}catch{}return{text:out}}
 teacher.json=async(_,o={})=>{const l=o.local||{},ex=l.task==='exam';screen(l.topic?l.text:'',l.text);const n=Math.min(5,l.n||5),src=text(l);
- if(ex){const q=[];for(let i=0;i<n+2&&q.length<n;i++){const left=n-q.length,t=await run('النص:\n'+src+`\n\nاكتب ${left>1?left+' أسئلة مختلفة':'سؤالاً واحداً'} من النص بنفس شكل السؤال في المثال: ؟ ثم + ثم = ثم = ثم !. بدون سبورات.`+(q.length?'\nلا تكرر هذه الأسئلة:\n'+q.map(x=>x.q).join('\n'):''),{...o,temp:i?.5:.2,max:90*left+40,finish:t=>questions(t).length>=left});
-   for(const x of questions(t,true))if(q.length<n&&!q.some(y=>norm(y.q)===norm(x.q)))q.push(x)}
+ if(ex){const q=[],t0=performance.now(),late=()=>performance.now()-t0>1e5,st=$('stE'),fresh=l=>{const out=[];for(const x of l)if(![...q,...out].some(y=>norm(y.q)===norm(x.q)))out.push(x);return out};
+  /* ignore_eos: يكمل الأسئلة دفعة وحدة بدل ما يوقف بعد الأول. ويوقف إذا اكتمل العدد أو تكرر سؤال أو طال الوقت */
+  for(let i=0;i<4&&q.length<n&&!(q.length&&late());i++){const left=n-q.length,t=await run('النص:\n'+src+`\n\nاكتب ${left>1?left+' أسئلة مختلفة':'سؤالاً واحداً'} من النص بنفس شكل السؤال في المثال: ؟ ثم + ثم = ثم = ثم !. بدون سبورات.`+(q.length?'\nلا تكرر هذه الأسئلة:\n'+q.map(x=>x.q).join('\n'):''),{...o,temp:i?.6:.2,eos:left<2,max:90*left+40,
+    finish:t=>{const l=questions(t),f=fresh(l);if(st)st.textContent=`جهز ${AR(q.length+f.length)} من ${AR(n)}…`;return f.length>=left||f.length<l.length||(q.length+f.length>0&&late())}});
+   q.push(...fresh(questions(t,true)).slice(0,left))}
   screen('',JSON.stringify(q));if(!q.length)throw{msg:'ما طلعت أسئلة واضحة. جرّب مرة ثانية أو حدد جزءاً أصغر.'};return q}
  const t=await run('النص:\n'+src+'\n\nاكتب 5 بطاقات مراجعة من النص، كل بطاقة سطر واحد بالشكل: - مصطلح: معناه. بدون سؤال وبدون عنوان.',{...o,max:260,stop:['\n؟']}),c=t.split('\n').map(x=>/^[-•*\d.)\s]*([^:：]{2,70})[:：]\s*(.{3,})$/.exec(strip(x))).filter(Boolean).slice(0,5).map(m=>({f:m[1].trim(),b:m[2].trim()}));screen('',JSON.stringify(c));if(!c.length)throw{msg:'ما طلعت بطاقات واضحة. جرّب مرة ثانية.'};return c};
 teacher.local=true;teacher.limits=async()=>({});
